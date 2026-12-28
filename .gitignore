@@ -1,0 +1,11 @@
+.build/
+dist/
+.swiftpm/
+*.xcodeproj/
+*.app/
+.DS_Store
+._*
+
+# Rules for your own library stay with you. See docs/development.md.
+Sources/MyRules/
+Tests/EchoLibraryTests/MyRulesTests.swift

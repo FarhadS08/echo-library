@@ -1,0 +1,122 @@
+import Foundation
+
+/// The Echo keeps its favorites as an ordinary list on the card, "Favorite Tracks.m3u", and reads it again after every USB connection. So a
+/// star given in the app shows up on the Echo, and a star given on the Echo shows up here. Both sides are compared with what they had in
+/// common the last time.
+struct Favorites {
+    private static let fileName = "Favorite Tracks.m3u"
+    private let library: Library
+    private var file: String { library.notes / "favorites.json" }
+
+    init(_ library: Library) { self.library = library }
+
+    private var all: [String] { ((try? FileSystem.load([String].self, from: file)) ?? nil) ?? [] }
+    private func save(_ ids: [String]) throws { if ids != all { try FileSystem.save(ids, to: file) } }
+
+    /// The starred songs, in the order in which they were starred.
+    var stars: [String] { all.filter { library.songs[$0] != nil } }
+
+    func set(_ ids: [String], _ isStarred: Bool) throws {
+        let chosen = ids.filter { library.songs[$0] != nil }
+        let old = all
+        try save(isStarred ? old + chosen.filter { !old.contains($0) } : old.filter { !chosen.contains($0) })
+    }
+
+    // MARK: the list on the card
+
+    private struct Entry {
+        var line: String
+        /// Where the song is, or where it could have been.
+        var places: [String]
+        var song: String?
+        var isThere: Bool
+    }
+
+    /// The list can lie in any folder. Without one the Echo looks for it in "Playlists".
+    static func place(on card: String) -> String {
+        let usual = [card / fileName, card / "Playlists" / fileName]
+        if let place = usual.first(where: FileSystem.exists) { return place }
+        let found = try? FileSystem.files(below: card) { $0.folded == fileName.folded }.first
+        return found.flatMap { $0 }.map { card / $0 } ?? usual[1]
+    }
+
+    /// - Parameter known: Tells which song is in a place on the card. All others are recognized by their sound.
+    private func entries(_ place: String, on card: String, _ known: (_ place: String) -> String?) -> [Entry] {
+        guard let list = CardList(place, on: card) else { return [] }
+        return list.lines.compactMap(CardList.entry).map { line in
+            guard let place = list.find(line) else { return Entry(line: line, places: list.places(line), song: nil, isThere: false) }
+            return Entry(line: line, places: [place], song: known(place) ?? library.song(withSoundOf: card / place)?.id, isThere: true)
+        }
+    }
+
+    private func entries(_ place: String, on card: String, _ places: CardPlaces) -> [Entry] {
+        let songs = places.byPlace
+        return entries(place, on: card) { songs[$0.folded] }
+    }
+
+    /// Takes over what changed on the Echo. Writes nothing to the card.
+    func pull(from card: Card, _ notes: inout CardNotes) throws {
+        let list = Self.place(on: card.path)
+        guard FileSystem.exists(list) else {
+            notes.stars = []
+            return
+        }  // a new card has no list, which doesn't mean that all stars were taken away
+        let songs = notes.byPlace
+        let unfinished = Set(notes.unfinished.map(\.folded))
+        let old = notes.oldPlaces
+        let seen = notes.songs
+        let entries = entries(list, on: card.path) { place in
+            // The library may have changed since the last update, so the card is asked and not the library.
+            guard !unfinished.contains(place.folded), let id = songs[place.folded], library.songs[id] != nil,
+                let file = FileSystem.info(card.path / place), seen[id]!.isUntouched(file)
+            else { return nil }
+            return id
+        }
+        // An interrupted update has moved some songs, and the list still has them in their old places.
+        let there = unique(
+            entries.compactMap { $0.isThere ? $0.song : $0.places.lazy.compactMap { old[$0.folded] }.first }.filter {
+                library.songs[$0] != nil
+            })
+        let before = Set(notes.stars)
+        let kept = all.filter { there.contains($0) || !before.contains($0) }
+        try save(kept + there.filter { !before.contains($0) && !kept.contains($0) })
+        notes.stars = there
+    }
+
+    /// The list as it should be: the stars whose songs are on the card, and songs that this library doesn't know.
+    private func wanted(_ old: [Entry], _ list: String, _ card: String, _ places: CardPlaces) -> (lines: [String], stars: [String]) {
+        let stars = stars.filter { FileSystem.exists(card / places[$0]!) }
+        let isFromTop =
+            !old.isEmpty && old.allSatisfy { !$0.line.hasPrefix("..") && FileSystem.exists(card / String($0.line.drop { $0 == "/" })) }
+        let slash = isFromTop && old[0].line.hasPrefix("/") ? "/" : ""
+        let depth = list.dropFirst(card.count + 1).filter { $0 == "/" }.count
+        let start = isFromTop ? slash : String(repeating: "../", count: depth)
+        return (old.filter { $0.isThere && $0.song == nil }.map(\.line) + stars.map { start + places[$0]! }, stars)
+    }
+
+    func isListOutdated(on card: String, _ places: CardPlaces) -> Bool {
+        let list = Self.place(on: card)
+        let entries = entries(list, on: card, places)
+        return entries.map(\.line) != wanted(entries, list, card, places).lines
+    }
+
+    /// Writes the list to the card.
+    func push(to card: Card, _ notes: inout CardNotes, _ places: CardPlaces) throws {
+        let list = Self.place(on: card.path)
+        let old = entries(list, on: card.path, places)
+        let (lines, stars) = wanted(old, list, card.path, places)
+        if old.map(\.line) != lines {
+            try FileSystem.makeFolder(list.parentFolder)
+            try FileSystem.save([(list, Array((["#EXTM3U"] + lines).joined(separator: "\n").utf8) + [10])])
+            guard entries(list, on: card.path, places).map(\.line) == lines else {
+                throw Refusal("The songs are on the card, but the list of favorites is not. Press Update card again.")
+            }
+        }
+        notes.stars = stars
+    }
+
+    private func unique(_ ids: [String]) -> [String] {
+        var seen: Set<String> = []
+        return ids.filter { seen.insert($0).inserted }
+    }
+}

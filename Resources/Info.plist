@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.farhads08.echo-library</string>
+	<key>CFBundleName</key>
+	<string>Echo Library</string>
+	<key>CFBundleExecutable</key>
+	<string>EchoLibrary</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.1</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>ATSApplicationFontsPath</key>
+	<string>Fonts</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Your music, the Echo's card or the Echo itself are on external drives.</string>
+	<key>NSNetworkVolumesUsageDescription</key>
+	<string>Your music folder is on a network drive.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Your music folder is on the Desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Your music folder is in Documents.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Your music folder is in Downloads.</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Podium theme</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>pth</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
