@@ -120,6 +120,32 @@ import Testing
         #expect(content(of: card, hiddenToo: true).filter { $0.key != place } == before)
     }
 
+    /// A drive from somebody else, where the folder of the list or the list itself is a link to a place on the Mac.
+    @Test(arguments: [true, false]) func aListThatIsALinkIsNotFollowed(isFolder: Bool) throws {
+        fill(card)
+        let outside = folder.path / "outside"
+        write(Array("secret\n".utf8), to: outside / "Favorite Tracks.m3u")
+        write(Array("secret\n".utf8), to: outside / "private.txt")
+        if isFolder {
+            try FileManager.default.createSymbolicLink(atPath: card / "Playlists", withDestinationPath: outside)
+        } else {
+            try FileSystem.makeFolder(card / "Playlists")
+            try FileManager.default.createSymbolicLink(
+                atPath: card / "Playlists/Favorite Tracks.m3u", withDestinationPath: outside / "private.txt")
+        }
+        let before = (content(of: outside, hiddenToo: true), content(of: card, hiddenToo: true))
+        let (found, music) = try CardMusic.read(volumes: .only(card))
+        #expect(
+            refusal { _ = try CardMusic.star(["four.mp3"], true, on: found, songs: music.songs, volumes: .only(card)) } == Favorites.linked)
+        #expect(
+            refusal { _ = try CardMusic.star(["four.mp3"], false, on: found, songs: music.songs, volumes: .only(card)) } == Favorites.linked
+        )
+        #expect(content(of: outside, hiddenToo: true) == before.0, "nothing outside the card is written")
+        #expect(
+            content(of: card, hiddenToo: true) == before.1
+                && FileSystem.isLink(card / (isFolder ? "Playlists" : "Playlists/Favorite Tracks.m3u")))
+    }
+
     @Test func aStarForACardThatIsGone() throws {
         fill(card)
         let (found, music) = try CardMusic.read(volumes: .only(card))

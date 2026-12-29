@@ -85,6 +85,7 @@ public enum CardMusic {
         guard volumes.isConnected(card.path) else { throw Refusal(starUnplugged) }
         do {
             let place = Favorites.place(on: card.path)
+            try Favorites.insist(place, isOn: card.path)
             let list = CardList(place, on: card.path)
             let old = (list?.lines ?? []).compactMap(CardList.entry)
             func song(_ line: String) -> String? { list?.find(line)?.folded }
@@ -100,7 +101,7 @@ public enum CardMusic {
                 let chosen = Set(paths.map(\.folded))
                 lines = old.filter { song($0).map(chosen.contains) != true }
             }
-            if lines != old { try Favorites.write(lines, to: place) }
+            if lines != old { try Favorites.write(lines, to: place, on: card.path) }
             return stars(on: card.path, songs)
         } catch {
             throw volumes.isConnected(card.path) ? PlainError.make(error, folder: card.path) : Refusal(starUnplugged)

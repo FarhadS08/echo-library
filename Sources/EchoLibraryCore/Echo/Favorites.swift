@@ -107,10 +107,11 @@ struct Favorites {
     /// Writes the list to the card.
     func push(to card: Card, _ notes: inout CardNotes, _ places: CardPlaces) throws {
         let list = Self.place(on: card.path)
+        try Self.insist(list, isOn: card.path)
         let old = entries(list, on: card.path, places)
         let (lines, stars) = wanted(old, list, card.path, places)
         if old.map(\.line) != lines {
-            try Self.write(lines, to: list)
+            try Self.write(lines, to: list, on: card.path)
             guard entries(list, on: card.path, places).map(\.line) == lines else {
                 throw Refusal("The songs are on the card, but the list of favorites is not. Press Update card again.")
             }
@@ -118,7 +119,15 @@ struct Favorites {
         notes.stars = stars
     }
 
-    static func write(_ lines: [String], to list: String) throws {
+    static let linked = "The list of favorites on this card is a link to another place, so it was not changed."
+
+    /// A card can come from somebody else. Its list must be a file on the card itself, and not a link that leads to other files of the Mac.
+    static func insist(_ list: String, isOn card: String) throws {
+        guard list.hasPrefix(card + "/"), FileSystem.isInside(card, String(list.dropFirst(card.count + 1))) else { throw Refusal(linked) }
+    }
+
+    static func write(_ lines: [String], to list: String, on card: String) throws {
+        try insist(list, isOn: card)
         try FileSystem.makeFolder(list.parentFolder)
         try FileSystem.save([(list, Array((["#EXTM3U"] + lines).joined(separator: "\n").utf8) + [10])])
         // macOS puts a second file next to it on a card, which the Echo would show as a list of its own.
