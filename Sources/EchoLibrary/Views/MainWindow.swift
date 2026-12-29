@@ -259,8 +259,8 @@ struct HeaderBar: View {
         } label: {
             CoverFlowSign()
                 .fill(store.theme[.headerText])
-                .frame(width: 30, height: 15)
-                .padding(.horizontal, 6)
+                .frame(width: 40, height: 20)
+                .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(store.showsCovers ? store.theme[.line] : .clear, ignoresSafeAreaEdges: [])
                 .contentShape(Rectangle())

@@ -499,20 +499,35 @@ private final class UnfoldButton: NSView {
     }
 }
 
+/// The title of a column.
+///
+/// AppKit copies a cell byte by byte whenever it likes (to draw it, or to describe it to VoiceOver) and throws the copy away again. Such
+/// a copy does not keep alive what the properties of a Swift class point to, so throwing it away frees their memory under the original.
+/// That crashed the app after the theme was changed. So this cell has no properties of its own: what it shows is in `representedObject`,
+/// which AppKit copies in the proper way.
 private final class ColumnTitle: NSTableHeaderCell {
-    private var theme = Theme.plain
-    private var isRight = false
-    /// Nil when the list is not sorted by this column.
-    private var isUp: Bool?
+    private final class Look: NSObject {
+        let theme: Theme
+        let isRight: Bool
+        /// Nil when the list is not sorted by this column.
+        let isUp: Bool?
+
+        init(theme: Theme, isRight: Bool, isUp: Bool?) {
+            self.theme = theme
+            self.isRight = isRight
+            self.isUp = isUp
+        }
+    }
 
     func show(_ column: ListColumn, _ list: ListView) {
         stringValue = column.title
-        theme = list.theme
-        isRight = column.isRight
-        isUp = list.sorting?.column == column.id ? list.sorting?.isUp : nil
+        representedObject = Look(
+            theme: list.theme, isRight: column.isRight, isUp: list.sorting?.column == column.id ? list.sorting?.isUp : nil)
     }
 
     override func draw(withFrame frame: NSRect, in view: NSView) {
+        let look = representedObject as? Look
+        let (theme, isRight, isUp) = (look?.theme ?? .plain, look?.isRight ?? false, look?.isUp)
         theme.color(.background).setFill()
         frame.fill()
         theme.color(.line).setFill()

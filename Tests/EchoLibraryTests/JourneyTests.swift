@@ -188,6 +188,25 @@ extension WindowTests {
             #expect(try await !screen.isEmpty(screen.draw("journey covers")))
         }
 
+        /// Changing the look while a song plays: every list is drawn again in the new colors, and the song goes on.
+        @Test func aNewThemeWhileASongPlays() async throws {
+            fillMusic()
+            let screen = try await open()
+            let (store, player) = (screen.store, screen.store.player)
+            try await screen.click("Songs", in: "Library")
+            try await screen.open("One", in: "Songs")
+            #expect(player.isPlaying)
+            for name in ["Paper", "Dusk", "Neon", "Olive"] {
+                try await screen.menu(.theme)
+                try await screen.sees("Built into Podium")
+                try await screen.press(name)
+                try await screen.draw("theme \(name)")
+                try await screen.press("Done")
+                try await screen.draw("after \(name)")
+                #expect(store.theme.name == name && store.panel == nil)
+            }
+        }
+
         @Test func playing() async throws {
             fillMusic()
             let screen = try await open()

@@ -12,7 +12,7 @@ struct SongsPage: View {
                     CoverFlow(albums: store.albums, theme: store.theme, isActive: store.panel == nil, position: $store.flowPosition) {
                         if let first = store.shown.first { store.player.play(first, in: store.shown) }
                     }
-                    .frame(height: max(200, min(390, area.size.height * 0.5)))
+                    .frame(height: max(200, min(540, area.size.height * 0.6)))
                     Line(theme: store.theme)
                 }
                 if store.rows.isEmpty { EmptyPage(store: store) } else { list }
@@ -26,7 +26,8 @@ struct SongsPage: View {
         return ListView(
             id: listID, name: store.title, rows: store.rows, columns: store.columns, theme: store.theme, picked: $store.picked,
             allowsSeveral: store.listKind == .songs, showsTitles: true,
-            isDraggable: store.listKind == .songs && store.place != .removed && !store.isOnCard, sorting: store.sorting,
+            isDraggable: store.listKind == .songs && store.place != .removed && !store.isOnCard,
+            rowHeight: store.rows.first?.showsCover == true ? 88 : 28, sorting: store.sorting,
             actions: ListActions(
                 open: { store.enter($0) }, sort: { store.sort(by: $0) }, side: side,
                 space: {

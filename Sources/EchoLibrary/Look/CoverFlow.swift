@@ -15,7 +15,7 @@ struct CoverFlow: View {
 
     var body: some View {
         GeometryReader { area in
-            let side = max(90, min((area.size.height - 66) / 1.22, 290))
+            let side = max(90, min((area.size.height - 66) / 1.22, 400))
             let step = side * 0.43
             let reach = Int(area.size.width / 2 / step) + 2
             let visible = max(0, position - reach)..<max(0, min(albums.count, position + reach + 1))
@@ -50,7 +50,7 @@ struct CoverFlow: View {
 
     private func cover(_ album: Album, distance: Int, side: CGFloat, step: CGFloat) -> some View {
         let direction: CGFloat = distance < 0 ? -1 : 1
-        return Cover(source: album.cover, pixels: 600, theme: theme)
+        return Cover(source: album.cover, pixels: 800, theme: theme)
             .frame(width: side, height: side)
             .rotation3DEffect(.degrees(distance == 0 ? 0 : -direction * angle), axis: (0, 1, 0), anchor: .center, perspective: 0.4)
             .offset(x: distance == 0 ? 0 : direction * (side * 0.5 + step * 0.62 + CGFloat(abs(distance) - 1) * step))
