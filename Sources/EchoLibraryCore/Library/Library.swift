@@ -30,8 +30,16 @@ public final class Library {
         self.rules = rules
         notes = root / rules.notesFolder
         guard FileSystem.isDirectory(root) else { throw Refusal("I can't find the music folder. Is its drive connected?") }
+        // The app writes and tidies up in its notes. If they were a link, that would happen in a folder that has nothing to do with music.
+        let inNotes = (try? FileManager.default.contentsOfDirectory(atPath: notes)) ?? []
+        guard FileSystem.isInside(root, rules.notesFolder), !inNotes.contains(where: { FileSystem.isLink(notes / $0) }) else {
+            throw Refusal(Self.linkedNotes)
+        }
         do { try FileSystem.makeFolder(notes) } catch { throw Refusal("I can't write in this folder, so Echo Library can't use it.") }
     }
+
+    static let linkedNotes =
+        "The notes of Echo Library in this folder are links to another place, so the folder is not used. Remove the links first."
 
     public var canUndo: Bool { !history.isEmpty }
 

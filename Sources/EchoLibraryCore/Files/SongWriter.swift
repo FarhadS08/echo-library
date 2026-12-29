@@ -129,7 +129,11 @@ struct SongWriter {
     private func repair(_ note: Note) throws -> Bool {
         let path = root / note.path
         // The note is a file like any other, so it is not believed blindly: only a song of this folder, and only bytes that are in it.
-        let fits = note.parts.allSatisfy { $0.offset >= 0 && $0.old.count == $0.new.count && $0.old.count <= note.size - $0.offset }
+        let fits =
+            note.size >= 0
+            && note.parts.allSatisfy {
+                (0...note.size).contains($0.offset) && $0.old.count == $0.new.count && $0.old.count <= note.size - $0.offset
+            }
         guard FileSystem.isInside(root, note.path), fits else { throw FileError(path, EINVAL) }
         guard FileSystem.info(path)?.size == note.size else { throw FileError(path, ENOENT) }  // not here (any more)
         let now = try OpenFile(reading: path)

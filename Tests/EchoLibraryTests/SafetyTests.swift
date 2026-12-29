@@ -36,7 +36,9 @@ import Testing
         ((try? FileManager.default.subpathsOfDirectory(atPath: top)) ?? []).filter { !$0.hasPrefix("Music/.echo-library") }.sorted()
     }
 
-    @Test(arguments: ["../Outside/", "../", "/tmp/echo-library-safety-test-", "B/../../Outside/", "./B/", "B//"])
+    @Test(arguments: [
+        "../Outside/", "../", "/tmp/echo-library-safety-test-", "B/../../Outside/", "./B/", "B//", "../\u{301}x/../Outside/", "B\0/",
+    ])
     func aPreparedJournalMovesNothingOutOfTheFolder(_ place: String) throws {
         try FileSystem.makeFolder(outside)
         try prepareJournal { place + $0 }
@@ -96,19 +98,31 @@ import Testing
     }
 
     /// Parts that don't fit the file are refused, also for a song of the library itself.
-    @Test(arguments: [(-4, "OLD!", "NEW!"), (0, "OLD!!", "NEW!"), (1 << 40, "OLD!", "NEW!")])
-    func aRepairNoteThatDoesNotFitIsLeftAlone(_ offset: Int, _ old: String, _ new: String) throws {
+    @Test(arguments: [(-4, "OLD!", "NEW!", 0), (0, "OLD!!", "NEW!", 0), (1 << 40, "OLD!", "NEW!", 0), (Int.max, "OLD!", "NEW!", Int.min)])
+    func aRepairNoteThatDoesNotFitIsLeftAlone(_ offset: Int, _ old: String, _ new: String, _ size: Int) throws {
         makeSong(root / "A/one.mp3", "One", "A")
         _ = try open()
         let song = root / "A/one.mp3"
         let before = read(song)
         let note: [String: Any] = [
-            "path": "A/one.mp3", "size": before.count,
+            "path": "A/one.mp3", "size": size == 0 ? before.count : size,
             "parts": [["offset": offset, "old": Data(old.utf8).base64EncodedString(), "new": Data(new.utf8).base64EncodedString()]],
         ]
         try JSONSerialization.data(withJSONObject: note).write(to: URL(fileURLWithPath: notes / "pending.json"))
         let library = try open()
         #expect(read(song) == before && library.songs.count == 1)
+    }
+
+    /// The app tidies up in its own notes. Notes that are links would make it tidy up somewhere else.
+    @Test(arguments: ["", "change", "cards"]) func notesThatAreLinksAreNotUsed(_ name: String) throws {
+        makeSong(root / "A/one.mp3", "One", "A")
+        if !name.isEmpty { _ = try open() }
+        try FileSystem.makeFolder(outside / "deeper")
+        try FileSystem.save([(outside / "1.json", [1]), (outside / "deeper/kept.txt", [2])])
+        let before = everything(below: outside)
+        #expect(symlink(outside, name.isEmpty ? notes : notes / name) == 0)
+        #expect(throws: Refusal(Library.linkedNotes)) { try open() }
+        #expect(everything(below: outside) == before)
     }
 
     /// A link where the app is about to write a file is taken away, not followed.

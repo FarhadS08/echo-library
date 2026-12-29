@@ -58,12 +58,18 @@ package enum FileSystem {
     /// a link. A music folder or a card can come from somebody else, and its notes must not name other files of the Mac.
     /// - Parameter orLinkItself: The last part may be a link. Moving a file never follows a link with the name it is to get.
     static func isInside(_ folder: String, _ place: String, orLinkItself: Bool = false) -> Bool {
-        let parts = place.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard !place.isEmpty, !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { return false }
-        var path = folder
+        // Byte by byte, like the Mac itself reads a path: to Swift a "/" with an accent after it is one letter, and not a "/".
+        let parts = place.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).map { [UInt8]($0) }
+        let up: [[UInt8]] = [[], Array(".".utf8), Array("..".utf8)]
+        guard !place.isEmpty, !place.utf8.contains(0), !parts.contains(where: up.contains) else { return false }
+        var path = [UInt8](folder.utf8)
         for (index, part) in parts.enumerated() {
-            path = path / part
-            if isLink(path), !(orLinkItself && index == parts.count - 1) { return false }
+            path += [UInt8(ascii: "/")] + part
+            var s = stat()
+            let isLink = (path + [0]).withUnsafeBufferPointer { name in
+                name.withMemoryRebound(to: CChar.self) { lstat($0.baseAddress!, &s) == 0 && s.st_mode & S_IFMT == S_IFLNK }
+            }
+            if isLink, !(orLinkItself && index == parts.count - 1) { return false }
         }
         return true
     }
