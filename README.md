@@ -74,6 +74,7 @@ A brand-new card has to be in the Echo once before the app recognizes it.
 - **Interruptions are fine.** If the power goes or the card is pulled out, every song is still whole, and the next start or update finishes the job.
 - **Other files on the card stay.** The app lists them, and removes them only if you say so.
 - **Listening only reads.** While you play songs from the card, nothing on it is changed, and nothing that could change it is offered.
+- **It stays inside your folders.** A music folder or a card that somebody else prepared can't make the app change other files on your Mac: notes that point elsewhere are ignored, and links are never written through.
 - **It never goes online.** No account, no tracking, no updates behind your back.
 
 The full rules, including the limits, are in [How it treats your files](docs/files.md).
@@ -97,7 +98,7 @@ The full rules, including the limits, are in [How it treats your files](docs/fil
 
 ## For developers
 
-Written in Swift and SwiftUI, with no dependencies. `./build.sh` builds the app, `swift test` runs about 340 tests, including power cuts and full disks at every step of a change. See [Development](docs/development.md).
+Written in Swift and SwiftUI, with no dependencies. `./build.sh` builds the app, `swift test` runs about 350 tests, including power cuts and full disks at every step of a change. See [Development](docs/development.md).
 
 ## Credits and license
 

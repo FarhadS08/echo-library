@@ -54,6 +54,20 @@ package enum FileSystem {
         return lstat(path, &s) == 0 && s.st_mode & S_IFMT == S_IFLNK
     }
 
+    /// Whether a place that was read from a file really is inside a folder: it doesn't lead up or start anywhere else, and no part of it is
+    /// a link. A music folder or a card can come from somebody else, and its notes must not name other files of the Mac.
+    /// - Parameter orLinkItself: The last part may be a link. Moving a file never follows a link with the name it is to get.
+    static func isInside(_ folder: String, _ place: String, orLinkItself: Bool = false) -> Bool {
+        let parts = place.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard !place.isEmpty, !parts.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { return false }
+        var path = folder
+        for (index, part) in parts.enumerated() {
+            path = path / part
+            if isLink(path), !(orLinkItself && index == parts.count - 1) { return false }
+        }
+        return true
+    }
+
     /// The visible and hidden files and folders in a folder, without "." and "..". Special files are left out, and links as well unless they
     /// are asked for.
     static func entries(of folder: String, linksToo: Bool = false) throws -> [Entry] {
@@ -285,10 +299,13 @@ final class OpenFile {
         try self.init(path, O_RDONLY)
         if uncached { _ = fcntl(descriptor, F_NOCACHE, 1) }
     }
-    convenience init(updating path: String) throws { try self.init(path, O_RDWR) }
+    /// Never through a link: what is written would land in the file that the link names.
+    convenience init(updating path: String) throws { try self.init(path, O_RDWR | O_NOFOLLOW) }
+    /// A link with this name is taken away, like any file that was there before.
     convenience init(creating path: String) throws {
         try DiskTrouble.check(path, needsRoom: true)
-        try self.init(path, O_RDWR | O_CREAT | O_TRUNC)
+        if FileSystem.isLink(path) { unlink(path) }
+        try self.init(path, O_RDWR | O_CREAT | O_TRUNC | O_NOFOLLOW)
     }
     deinit { close(descriptor) }
 

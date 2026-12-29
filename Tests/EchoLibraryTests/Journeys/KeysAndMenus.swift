@@ -587,7 +587,10 @@ extension WindowTests {
                 if screen.store.phase == .welcome { screen.store.open(music) }
                 // The window before this one was closed a moment ago and may not have let go of the music folder yet. "Try again" opens it.
                 try await wait("the library opens") {
-                    if case .closed = screen.store.phase { screen.store.openLastFolder() }
+                    switch screen.store.phase {
+                    case .closed, .welcome: screen.store.open(music)
+                    case .opening, .ready: break
+                    }
                     return screen.store.phase == .ready && screen.store.card != nil
                 }
                 let app = AppDelegate()

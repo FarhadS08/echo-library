@@ -80,6 +80,11 @@ final class ChangeRunner {
     }
 
     private func begin(_ change: Change) throws {
+        // Places also come from the list of removed songs and from what was typed. A linked folder would lead out of the music folder.
+        let isInside = { FileSystem.isInside(self.root, $0, orLinkItself: true) }
+        guard change.steps.allSatisfy({ isInside($0.from) && isInside($0.to) }) else {
+            throw Refusal("That would put a song outside of your music folder, so nothing was changed.")
+        }
         removeOldDetails()
         try FileSystem.save(Journal(change: change), to: journal)
     }
@@ -165,6 +170,11 @@ final class ChangeRunner {
         try writer.recover()
         guard FileSystem.exists(journal) else { return removeOldDetails() }
         guard var note = (try? FileSystem.load(Journal.self, from: journal)) ?? nil else { return try end() }
+        // The journal is a file like any other, so it is not believed blindly: every place in it has to be inside the music folder.
+        guard note.change.steps.allSatisfy({ FileSystem.isInside(root, $0.from) && FileSystem.isInside(root, $0.to) }) else {
+            log("the journal names places outside of the music folder, so it is not carried out")
+            return try end()
+        }
         do {
             if !note.isTakenBack {
                 do {

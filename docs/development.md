@@ -48,7 +48,7 @@ A change of the library is first written to `change.json`, then carried out step
 swift test
 ```
 
-There are about 340 tests, and they take about twenty minutes. They make small libraries and card images (FAT32 and exFAT) in a temporary folder and remove them afterwards. Among other things they
+There are about 350 tests, and they take about twenty minutes. They make small libraries and card images (FAT32 and exFAT) in a temporary folder and remove them afterwards. Among other things they
 
 - cut the power, fill the disk or make it fail at every single step of a change, and check that every song is either completely old or completely new
 - pull the card out in the middle of an update
