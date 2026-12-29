@@ -111,7 +111,9 @@ struct CardPlaces {
 
     init(_ library: Library, _ notes: CardNotes) {
         var taken = Set(notes.theirs.map(\.folded))
-        list = library.songs.values.sorted { $0.path.folded < $1.path.folded }.map { song in
+        // Folding a name is slow, so every song is folded once and not at each comparison.
+        let inOrder = library.songs.values.map { (key: $0.path.folded, song: $0) }.sorted { $0.key < $1.key }.map(\.song)
+        list = inOrder.map { song in
             let place = Names.free(Names.onCard(song.path)) { taken.contains($0.folded) }
             taken.insert(place.folded)
             return (place, song)
