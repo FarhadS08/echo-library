@@ -387,14 +387,14 @@ extension WindowTests {
                     "Rock/Alpha - Two.mp3", "Rock/Eta - Seven.mp3", "Rock/Live/Beta - Three.flac",
                 ])
             try await screen.sees("Card has the older version")
-            #expect(store.waiting == 5)
+            #expect(store.waiting == 4, "the star is on the card already")
 
             // The plan says what happens to each of them, and leaves the song that is not from here alone.
-            try await screen.press("Update card: 5")
+            try await screen.press("Update card: 4")
             #expect(
                 try await changes(screen) == [
                     "1 playlist of your own, with songs that moved: changed", "Alpha - The First One: renamed", "Eta - Seven: new",
-                    "Gamma - Six: moved", "List of favorites: changed", "Zeta - Own: stays", "Çelik - Dört: deleted",
+                    "Gamma - Six: moved", "Zeta - Own: stays", "Çelik - Dört: deleted",
                 ])
             let seven = fileSize(try #require(store.songs.first { $0.title == "Seven" }).size)
             #expect(

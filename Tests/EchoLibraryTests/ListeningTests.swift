@@ -84,6 +84,51 @@ import Testing
         #expect(content(of: card, hiddenToo: true) == before)
     }
 
+    /// A star given while listening goes into the Echo's own list, written the way the list already is, and nothing else changes.
+    @Test(
+        arguments: [
+            (nil, ["../Rock/one.mp3", "../Pop/Dört.m4a"]),
+            ("Playlists/Favorite Tracks.m3u", ["../four.mp3", "../Rock/one.mp3", "../Pop/Dört.m4a"]),
+            ("Playlists/Favorite Tracks.m3u#/", ["/four.mp3", "/Rock/one.mp3", "/Pop/Dört.m4a"]),
+            ("Favorite Tracks.m3u", ["four.mp3", "Rock/one.mp3", "Pop/Dört.m4a"]),
+        ] as [(String?, [String])])
+    func aStarGivenWhileListening(list: String?, lines: [String]) throws {
+        fill(card)
+        let place = list.map { String($0.split(separator: "#")[0]) } ?? "Playlists/Favorite Tracks.m3u"
+        if let list { write(Array("#EXTM3U\r\n\(lines[0])\r\n".utf8), to: card / place) }
+        let (found, music) = try CardMusic.read(volumes: .only(card))
+        let had = list == nil ? [] : ["four.mp3"]
+        #expect(music.connections.stars == had)
+        let before = content(of: card, hiddenToo: true).filter { $0.key != place }
+
+        // Stars for two songs, one of them twice, one that has a star already and one that is not on the card.
+        let chosen = ["Rock/one.mp3", "Pop/Dört.m4a", "rock/ONE.mp3", "four.mp3", "nowhere.mp3"].filter { list != nil || $0 != "four.mp3" }
+        let stars = try CardMusic.star(chosen, true, on: found, songs: music.songs, volumes: .only(card))
+        #expect(stars.map(\.composed) == had + ["Rock/one.mp3", "Pop/Dört.m4a"])
+        #expect(String(decoding: read(card / place), as: UTF8.self) == (["#EXTM3U"] + lines).joined(separator: "\n") + "\n")
+        #expect(try CardMusic.read(volumes: .only(card)).content.connections.stars == stars, "the Echo reads the same")
+        #expect(content(of: card, hiddenToo: true).filter { $0.key != place } == before, "only the list changed")
+
+        // The same again changes nothing.
+        let written = state(of: card)
+        #expect(try CardMusic.star(chosen, true, on: found, songs: music.songs, volumes: .only(card)) == stars)
+        #expect(state(of: card) == written)
+
+        // Taking one away leaves the others.
+        let left = try CardMusic.star(["ROCK/one.mp3"], false, on: found, songs: music.songs, volumes: .only(card))
+        #expect(left.map(\.composed) == had + ["Pop/Dört.m4a"])
+        #expect(content(of: card, hiddenToo: true).filter { $0.key != place } == before)
+    }
+
+    @Test func aStarForACardThatIsGone() throws {
+        fill(card)
+        let (found, music) = try CardMusic.read(volumes: .only(card))
+        let gone = Volumes(paths: { [] }, isConnected: { _ in false })
+        #expect(
+            refusal { _ = try CardMusic.star(["four.mp3"], true, on: found, songs: music.songs, volumes: gone) } == CardMusic.starUnplugged)
+        #expect(!FileSystem.exists(card / "Playlists"))
+    }
+
     @Test func aDriveTheEchoNeverUsedIsNoCard() throws {
         makeSong(card / "one.mp3", "One")
         #expect(Card.find(.only(card)) == nil)

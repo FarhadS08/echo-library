@@ -66,7 +66,7 @@ extension Store {
         case .find: isFree
         case .playPause: player.song != nil || !chosen.isEmpty
         case .nextSong, .previousSong: player.song != nil
-        case .favorite: hasSongs && !isOnCard && !isBusy
+        case .favorite: hasSongs && !isBusy
         case .edit: hasSongs && !editable.isEmpty
         case .move, .delete: canChange
         case .updateCard, .compareCard: isFree && card != nil && !isBusy

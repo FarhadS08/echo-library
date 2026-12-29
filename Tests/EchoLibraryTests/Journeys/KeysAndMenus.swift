@@ -187,7 +187,7 @@ extension WindowTests {
             expect("the result is shown", on: screen, playing)
             try await screen.press("Done")
 
-            // Listening from the card: everything for looking and playing, nothing for changing.
+            // Listening from the card: everything for looking and playing, and of the changes only the star.
             try await screen.menu(.listen)
             try await wait("the card is read") { store.isOnCard && store.phase == .ready }
             try await screen.click("Songs", in: "Library")
@@ -195,7 +195,7 @@ extension WindowTests {
             expect("listening from the card, nothing chosen", on: screen, onCard)
             #expect(store.title(of: .listen) == "Back to Music Folder")
             try await screen.select(["Two"], in: "Songs")
-            expect("listening from the card, a song chosen", on: screen, onCard.union([.playPause]))
+            expect("listening from the card, a song chosen", on: screen, onCard.union([.playPause, .favorite]))
             try await screen.menu(.listen)
             try await wait("the music folder is back") { !store.isOnCard && store.phase == .ready && !store.songs.isEmpty }
 

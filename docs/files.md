@@ -18,14 +18,14 @@
 - Files that the app didn't put there stay. They are listed before each update, and you can choose to remove them. The only exception is a file in the place of one of your songs that is a damaged or different copy of the same song. The list shows it as "replaced".
 - The first update of a card that is full already compares only parts of each song, to save time. **Compare every byte** on the Echo page checks everything.
 - After an update, the Echo needs **Settings > Rescan Library** to find the changes.
-- Stars from both sides are merged into `Playlists/Favorite Tracks.m3u`. In your own playlists on the card, songs that move get their new place. Nothing else in them changes.
+- Stars from both sides are merged into `Playlists/Favorite Tracks.m3u`. A star you give while the card is connected is written there at once, without an update. In your own playlists on the card, songs that move get their new place. Nothing else in them changes.
 - An update can be stopped at any time. Stopping or unplugging in the middle leaves whole songs, and the next update does the rest.
 
 ## Listening from the card
 
 - **Listen from the card** shows and plays the songs that are on the card. It works without a music folder.
-- It only reads. Nothing on the card is written, renamed or deleted, and editing, moving, deleting, favorites and card updates are switched off until you go back to your music folder.
-- The stars are the ones from the Echo's own list, `Favorite Tracks.m3u`.
+- It only reads the songs. No song on the card is written, renamed or deleted, and editing, moving, deleting and card updates are switched off until you go back to your music folder.
+- The stars are the ones from the Echo's own list, `Favorite Tracks.m3u`. **☆ Favorite** adds a song to that list or takes it out, and that list is the only file on the card that changes.
 - To be quick the next time, the app remembers what it read from each card: one small file per card in `~/Library/Caches/io.github.farhads08.echo-library`, on your Mac. A song is opened again only when its size or date has changed. You can delete that folder at any time. Nothing else is lost.
 - The choice of your music folder stays as it was. The card never becomes the music folder.
 

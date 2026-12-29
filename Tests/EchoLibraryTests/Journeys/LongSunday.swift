@@ -279,7 +279,7 @@ extension WindowTests {
                 case "Favorites":
                     try await screen.sees("No favorites yet")
                     try await screen.sees(
-                        "Choose a song and press ☆ Favorite. After the next card update it is under Playlists on the Echo.")
+                        "Choose a song and press ☆ Favorite. A connected card gets it at once, otherwise with the next card update.")
                 case "Removed":
                     try await screen.sees("Nothing removed")
                     try await screen.sees("Songs you delete wait here, and you can put them back.")

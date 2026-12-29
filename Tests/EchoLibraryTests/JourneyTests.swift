@@ -528,14 +528,13 @@ extension WindowTests {
             try await screen.select(["Two"], in: "Songs")
             try await screen.menu(.favorite)
             try await screen.sees("Card has the older version")
-            #expect(store.waiting == 4)
+            #expect(store.waiting == 3, "the star is on the card already")
 
-            try await screen.press("Update card: 4")
+            try await screen.press("Update card: 3")
             let changes = try await screen.list("Changes").controller.rows.map { $0.cells.joined(separator: ": ") }
             #expect(
                 Set(changes) == [
                     "Alpha - Uno: renamed", "Beta - Three: moved", "Gamma - Six: deleted", "Zeta - Old: stays",
-                    "List of favorites: changed",
                 ], "\(changes)")
             try await screen.tick("Also remove 1 file that is on the card but not in your library")
             #expect(try await screen.list("Changes").controller.rows.contains { $0.cells == ["Zeta - Old", "will be removed"] })
@@ -656,11 +655,11 @@ extension WindowTests {
             // Somebody who never chose a music folder plugs in the Echo.
             let screen = start(drives: image.volumes)
             let (store, player) = (screen.store, screen.store.player)
-            try await screen.sees("Plays the songs that are on the Echo's card. Nothing on the card is changed.")
+            try await screen.sees("Plays the songs that are on the Echo's card. Only its favorites can be changed.")
             #expect(store.title(of: .listen) == "Listen from the Card" && store.can(.listen))
             try await screen.press("Listen from the card")
             try await wait("the card is read") { store.phase == .ready }
-            try await screen.sees("Playing from the card “mount”. Nothing on it is changed.")
+            try await screen.sees("Playing from the card “mount”. Only its favorites can be changed.")
             #expect(
                 try await screen.rows(of: "Library") == ["Cover Flow", "Favorites", "Artists", "Albums", "Songs", "Jazz", "Pop", "Rock"])
 
@@ -688,22 +687,23 @@ extension WindowTests {
             #expect(store.title == "Fourth")
             try await screen.menu(.back)
 
-            // Nothing offers to change the card.
+            // Nothing offers to change the card, except for a star.
             try await screen.select(["One"], in: "Songs")
             #expect(
                 try await screen.contextMenu(of: "One", in: "Songs").items.map(\.title).filter { !$0.isEmpty } == [
-                    "Play", "Go to artist", "Go to album", "Go to folder", "Show in Finder",
+                    "Play", "Add to Favorites", "Go to artist", "Go to album", "Go to folder", "Show in Finder",
                 ])
             let offered = MenuCommand.allCases.filter(store.can)
             #expect(
-                offered == [.openFolder, .find, .playPause, .nextSong, .previousSong, .listen, .eject, .theme, .coverFlow], "\(offered)")
+                offered == [.openFolder, .find, .playPause, .nextSong, .previousSong, .favorite, .listen, .eject, .theme, .coverFlow],
+                "\(offered)")
             let buttons = try screen.buttons()
-            #expect(
-                !buttons.contains { ["Delete", "Edit", "Move to…", "☆ Favorite", "★ Favorite", "Update card"].contains($0) }, "\(buttons)")
+            #expect(!buttons.contains { ["Delete", "Edit", "Move to…", "Update card"].contains($0) }, "\(buttons)")
+            #expect(buttons.contains("☆ Favorite"))
             #expect(try await !screen.drag(from: "Songs", onto: "Rock", in: "Library"))
             #expect(try await !screen.drag(from: "Songs", onto: "Favorites", in: "Library"))
             try await screen.hit(.delete, in: "Songs")
-            for command in [MenuCommand.delete, .edit, .move, .favorite, .updateCard, .undo] { store.perform(command) }
+            for command in [MenuCommand.delete, .edit, .move, .updateCard, .undo] { store.perform(command) }
             try await screen.rest()
             #expect(store.songs.count == 4 && store.panel == nil && !store.isEditing && store.starred.count == 1)
 

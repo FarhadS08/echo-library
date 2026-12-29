@@ -153,7 +153,7 @@ extension WindowTests {
             try FileSystem.makeFolder(card / ".echo")
             plugged()
             try await wait("the card is seen") { store.pluggedCard != nil && closedReason(store) != nil }
-            try await screen.sees("Plays the songs that are on the Echo's card. Nothing on the card is changed.")
+            try await screen.sees("Plays the songs that are on the Echo's card. Only its favorites can be changed.")
             #expect(try screen.buttons() == closedButtons + ["Listen from the card"])
             #expect(MenuCommand.allCases.filter(store.can) == [.openFolder, .listen, .theme])
             try FileManager.default.removeItem(atPath: card)

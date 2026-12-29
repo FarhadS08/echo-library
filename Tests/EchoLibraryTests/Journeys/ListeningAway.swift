@@ -13,9 +13,9 @@ extension WindowTests {
         var music: String { home.path / "Music" }
         var memory: String { home.path / "memory" }
 
-        private let offer = "Plays the songs that are on the Echo's card. Nothing on the card is changed."
+        private let offer = "Plays the songs that are on the Echo's card. Only its favorites can be changed."
         private let hint = "Only want to listen? Connect the Echo and choose Drive on its screen."
-        private let note = "Playing from the card “mount”. Nothing on it is changed."
+        private let note = "Playing from the card “mount”. Only its favorites can be changed."
         private let pulledOut = "The card was unplugged while it was being read. Connect the Echo again."
         private let inUse = "Another program is still using “mount”. Close Finder windows that show it and try again."
         private let cantPlay = "The Mac can't play Demo.ogg. The Echo can play OGG files."
@@ -433,7 +433,7 @@ extension WindowTests {
             #expect(store.title == "Cover Flow" && store.showsFlow && store.albums.count == 6)
             #expect(try screen.texts().contains(note))
             var buttons = try screen.buttons()
-            #expect(buttons.suffix(3) == ["Theme, iPod Classic Black", "Choose music folder…", "Eject"], "\(buttons)")
+            #expect(buttons.suffix(4) == ["Theme, iPod Classic Black", "Choose music folder…", "Eject", "☆ Favorite"], "\(buttons)")
             #expect(buttons.contains("Night Ferry, Halden Pike") && buttons.contains("Songs, Şahin"), "the covers: \(buttons)")
             #expect(names(memory).count == 1, "what was read is remembered on the Mac")
 
@@ -594,7 +594,7 @@ extension WindowTests {
             #expect(changes(on: card, since: before) == [])
         }
 
-        @Test func nothingOnTheCardCanBeChanged() async throws {
+        @Test func onlyTheFavoritesOfTheCardCanBeChanged() async throws {
             let image = try makeCard()
             let card = image.mount
             let before = everything(on: card)
@@ -607,12 +607,13 @@ extension WindowTests {
             try await screen.select(["Night Ferry 3", "Paper Kites 5"], in: "Songs")
             try await screen.sees("2 of 33 selected")
 
-            // In the menu bar everything that changes songs or the card is greyed out. Looking and listening is all that is left.
-            let changing: [MenuCommand] = [.undo, .favorite, .edit, .move, .delete, .updateCard, .compareCard]
+            // In the menu bar everything that changes songs or the card is greyed out, except the star.
+            let changing: [MenuCommand] = [.undo, .edit, .move, .delete, .updateCard, .compareCard]
             for command in changing { #expect(!store.can(command), "“\(store.title(of: command))” is greyed out") }
             let offered = MenuCommand.allCases.filter(store.can)
             #expect(
-                offered == [.openFolder, .find, .playPause, .nextSong, .previousSong, .listen, .eject, .theme, .coverFlow], "\(offered)")
+                offered == [.openFolder, .find, .playPause, .nextSong, .previousSong, .favorite, .listen, .eject, .theme, .coverFlow],
+                "\(offered)")
 
             // Their keys do nothing either, and neither does the Delete key in the list.
             for command in changing { store.perform(command) }
@@ -620,29 +621,62 @@ extension WindowTests {
             #expect(store.panel == nil && !store.isEditing && store.songs.count == 33 && store.starred.count == 5)
             #expect(try await screen.rows(of: "Songs") == rows && store.picked.count == 2)
 
-            // The window has no button for it, the menu of a row has no entry for it, and nothing can be dragged anywhere.
+            // The window has one button for changing, the star. The menu of a row has it too, and nothing can be dragged anywhere.
             let buttons = try screen.buttons()
             #expect(
                 buttons == [
-                    "Cover Flow for this list", "Theme, iPod Classic Black", "Choose music folder…", "Eject", "Previous song", "Pause",
-                    "Next song",
+                    "Cover Flow for this list", "Theme, iPod Classic Black", "Choose music folder…", "Eject", "☆ Favorite", "Previous song",
+                    "Pause", "Next song",
                 ], "\(buttons)")
             for row in ["Night Ferry 3", "Gözlərin"] {
                 let entries = try await screen.contextMenu(of: row, in: "Songs").items.map(\.title).filter { !$0.isEmpty }
-                #expect(entries == ["Play", "Go to artist", "Go to album", "Go to folder", "Show in Finder"], "\(row)")
+                let star = store.areChosenStarred ? "Remove from Favorites" : "Add to Favorites"
+                #expect(entries == ["Play", star, "Go to artist", "Go to album", "Go to folder", "Show in Finder"], "\(row)")
             }
             #expect(try await !screen.drag(from: "Songs", onto: "Rock", in: "Library"))
             #expect(try await !screen.drag(from: "Songs", onto: "Favorites", in: "Library"))
 
-            // A favorite of the Echo stays one.
+            // A favorite of the Echo can't be deleted, and so far nothing on the card has changed.
             try await screen.click("Favorites", in: "Library")
             try await screen.select(["Blue Hour 2"], in: "Favorites")
-            #expect(!store.can(.favorite) && !store.can(.delete))
+            #expect(store.can(.favorite) && !store.can(.delete))
             try await screen.hit(.delete, in: "Favorites")
             #expect(try await screen.rows(of: "Favorites").count == 5)
             try await screen.click("Artists", in: "Library")
             #expect(try await screen.contextMenu(of: "Halden Pike", in: "Artists").items.map(\.title) == ["Open"])
             #expect(changes(on: card, since: before) == [])
+
+            // Its star is taken away with the button: the song leaves the favorites, and on the card only the Echo's list changes.
+            let list = "Playlists/Favorite Tracks.m3u"
+            // The folder has a new time, and what macOS had put next to the list is gone.
+            let second = "Playlists/._Favorite Tracks.m3u"
+            let changed = ["Playlists"] + (before.keys.contains(second) ? [second] : []) + [list]
+            let old = String(decoding: read(card / list), as: UTF8.self).split(separator: "\n").map(String.init)
+            try await screen.click("Favorites", in: "Library")
+            try await screen.select(["Blue Hour 2"], in: "Favorites")
+            try await screen.press("★ Favorite")
+            try await wait("the star is gone") { store.starred.count == 4 && !store.isBusy }
+            #expect(try await screen.rows(of: "Favorites").count == 4)
+            var lines = String(decoding: read(card / list), as: UTF8.self).split(separator: "\n").map(String.init)
+            #expect(changes(on: card, since: before) == changed && lines == old.filter { !$0.contains("Blue Hour 2") }, "\(lines)")
+
+            // A song gets a star with the key, and another one from the menu of its row. The Echo's list has both at its end.
+            try await screen.click("Songs", in: "Library")
+            try await screen.select(["Night Ferry 3"], in: "Songs")
+            #expect(store.title(of: .favorite) == "Add to Favorites")
+            store.perform(.favorite)
+            try await wait("the star is there") { store.starred.count == 5 && !store.isBusy }
+            #expect(try store.title(of: .favorite) == "Remove from Favorites" && screen.canPress("★ Favorite"))
+            try await screen.select(["Blue Hour 2"], in: "Songs")
+            try await screen.press("☆ Favorite")
+            try await wait("the star is back") { store.starred.count == 6 && !store.isBusy }
+            lines = String(decoding: read(card / list), as: UTF8.self).split(separator: "\n").map(String.init)
+            let added = ["../Rock/Halden Pike - Night Ferry 3.mp3", "../Jazz/Ilse Marchetti - Blue Hour 2.flac"]
+            #expect(lines == old.filter { !$0.contains("Blue Hour 2") } + added, "\(lines)")
+            #expect(changes(on: card, since: before) == changed, "only the list of favorites changed")
+            #expect(!FileSystem.exists(card / second), "no hidden file is next to it, which the Echo would show as a list")
+            #expect(try CardMusic.read(volumes: drives(image)).content.connections.stars.count == 6, "read again, the stars are the same")
+            #expect(player.song?.title == "Evening walk" && player.isPlaying, "the music went on")
 
             // The look can be changed as always.
             try await screen.click("Songs", in: "Library")
@@ -660,7 +694,7 @@ extension WindowTests {
             #expect(store.isOnCard && store.theme.name == "Paper" && store.picked.count == 2)
             #expect(try await screen.rows(of: "Songs") == rows)
             #expect(player.song?.title == "Evening walk" && player.isPlaying)
-            #expect(changes(on: card, since: before) == [], "not even a hidden file was added")
+            #expect(changes(on: card, since: before) == changed, "not even a hidden file was added")
             #expect(!before.keys.contains { $0.contains(".echo-library") }, "the app's notes have no place on the card")
         }
 
@@ -818,10 +852,10 @@ extension WindowTests {
             try await listen(screen)
             #expect(try await sidebar(screen) == ["Cover Flow", "Favorites 0", "Artists 0", "Albums 0", "Songs 0"])
             #expect(try screen.texts().contains("No songs here") && screen.texts().contains("There is no music on this card yet."))
-            #expect(try screen.buttons() == ["Theme, iPod Classic Black", "Choose music folder…", "Eject"])
+            #expect(try screen.buttons() == ["Theme, iPod Classic Black", "Choose music folder…", "Eject", "☆ Favorite"])
             try await screen.click("Favorites", in: "Library")
             try await screen.sees("No favorites on the card")
-            try await screen.sees("Songs you add to Favorite Tracks on the Echo show up here.")
+            try await screen.sees("Choose a song and press ☆ Favorite, or add it to Favorite Tracks on the Echo.")
             try await screen.click("Songs", in: "Library")
             try await screen.sees("There is no music on this card yet.")
             #expect(!store.can(.playPause) && !store.can(.nextSong) && store.can(.eject))
@@ -885,7 +919,7 @@ extension WindowTests {
             #expect(changes(on: card, since: before) == [])
             try await listen(screen)
             #expect(store.songs.count == 33 && store.title(of: .listen) == "Back to Music Folder" && setting(store) == music)
-            #expect(try screen.buttons().suffix(3) == ["Theme, iPod Classic Black", "Back to music folder", "Eject"])
+            #expect(try screen.buttons().suffix(4) == ["Theme, iPod Classic Black", "Back to music folder", "Eject", "☆ Favorite"])
             try await play("Evening walk", in: "Tapes", screen)
 
             // The drive with the music comes home while the song plays. The music goes on. The library waits behind its button.

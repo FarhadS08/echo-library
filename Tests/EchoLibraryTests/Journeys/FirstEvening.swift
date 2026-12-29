@@ -612,7 +612,7 @@ extension WindowTests {
                     "Favorites",
                     [
                         "No favorites yet",
-                        "Choose a song and press ☆ Favorite. After the next card update it is under Playlists on the Echo.",
+                        "Choose a song and press ☆ Favorite. A connected card gets it at once, otherwise with the next card update.",
                     ]
                 ),
                 ("Artists", nothing), ("Albums", nothing), ("Songs", nothing),

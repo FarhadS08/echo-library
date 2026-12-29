@@ -86,12 +86,16 @@ struct Favorites {
     /// The list as it should be: the stars whose songs are on the card, and songs that this library doesn't know.
     private func wanted(_ old: [Entry], _ list: String, _ card: String, _ places: CardPlaces) -> (lines: [String], stars: [String]) {
         let stars = stars.filter { FileSystem.exists(card / places[$0]!) }
-        let isFromTop =
-            !old.isEmpty && old.allSatisfy { !$0.line.hasPrefix("..") && FileSystem.exists(card / String($0.line.drop { $0 == "/" })) }
-        let slash = isFromTop && old[0].line.hasPrefix("/") ? "/" : ""
-        let depth = list.dropFirst(card.count + 1).filter { $0 == "/" }.count
-        let start = isFromTop ? slash : String(repeating: "../", count: depth)
+        let start = Self.start(of: old.map(\.line), in: list, on: card)
         return (old.filter { $0.isThere && $0.song == nil }.map(\.line) + stars.map { start + places[$0]! }, stars)
+    }
+
+    /// What comes before a song's place in a new line of the list, so that it is written the way the lines before it are: from the top of
+    /// the card, with or without a slash, or from the folder of the list.
+    static func start(of old: [String], in list: String, on card: String) -> String {
+        let isFromTop = !old.isEmpty && old.allSatisfy { !$0.hasPrefix("..") && FileSystem.exists(card / String($0.drop { $0 == "/" })) }
+        if isFromTop { return old[0].hasPrefix("/") ? "/" : "" }
+        return String(repeating: "../", count: list.dropFirst(card.count + 1).filter { $0 == "/" }.count)
     }
 
     func isListOutdated(on card: String, _ places: CardPlaces) -> Bool {
@@ -106,13 +110,20 @@ struct Favorites {
         let old = entries(list, on: card.path, places)
         let (lines, stars) = wanted(old, list, card.path, places)
         if old.map(\.line) != lines {
-            try FileSystem.makeFolder(list.parentFolder)
-            try FileSystem.save([(list, Array((["#EXTM3U"] + lines).joined(separator: "\n").utf8) + [10])])
+            try Self.write(lines, to: list)
             guard entries(list, on: card.path, places).map(\.line) == lines else {
                 throw Refusal("The songs are on the card, but the list of favorites is not. Press Update card again.")
             }
         }
         notes.stars = stars
+    }
+
+    static func write(_ lines: [String], to list: String) throws {
+        try FileSystem.makeFolder(list.parentFolder)
+        try FileSystem.save([(list, Array((["#EXTM3U"] + lines).joined(separator: "\n").utf8) + [10])])
+        // macOS puts a second file next to it on a card, which the Echo would show as a list of its own.
+        let second = list.parentFolder / "._" + list.fileName
+        if (try? OpenFile(reading: second).read(at: 0, count: 4)) == [0, 5, 0x16, 7] { try? FileSystem.remove(second) }
     }
 
     private func unique(_ ids: [String]) -> [String] {

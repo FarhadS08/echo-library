@@ -66,6 +66,24 @@ extension Store {
         Task { if await !away({ volumes.isConnected(card.path) }), listeningCard?.path == card.path { leaveCard() } }
     }
 
+    /// While listening from the card, a star goes straight into the Echo's own list of favorites.
+    func star(_ ids: [String], _ isStarred: Bool, on card: Card) {
+        let (volumes, songs) = (volumes, content.songs)
+        runningTasks += 1
+        Task {
+            let result = await away { Result { try CardMusic.star(ids, isStarred, on: card, songs: songs, volumes: volumes) } }
+            runningTasks -= 1
+            guard listeningCard?.path == card.path else { return }
+            switch result {
+            case .success(let stars):
+                var new = content.connections
+                new.stars = stars
+                show(new)
+            case .failure(let error): report(error.localizedDescription)
+            }
+        }
+    }
+
     /// The player lets go of the card first, because a drive that is in use can't be ejected.
     func eject(_ card: Card) {
         player.stop()

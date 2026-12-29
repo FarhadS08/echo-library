@@ -128,7 +128,7 @@ struct ListenFromCard: View {
                 Button("Listen from the card") { store.listenToCard() }
                     .buttonStyle(EchoButton(theme: store.theme, isMain: isMain))
                     .keyboardShortcut(store.returnKey(if: isMain))
-                Text("Plays the songs that are on the Echo's card. Nothing on the card is changed.")
+                Text("Plays the songs that are on the Echo's card. Only its favorites can be changed.")
             }
             .foregroundStyle(store.theme[.second])
         } else {
@@ -422,7 +422,7 @@ struct Sidebar: View {
     private var buttonText: String { store.waiting.map { $0 > 0 ? "Update card: \($0.formatted())" : "Update card" } ?? "Update card" }
 
     private var note: String {
-        if let card = store.listeningCard { return "Playing from the card “\(card.path.fileName)”. Nothing on it is changed." }
+        if let card = store.listeningCard { return "Playing from the card “\(card.path.fileName)”. Only its favorites can be changed." }
         guard let card = store.card else {
             return store.waiting.map { $0 > 0 ? "\(counted($0, "change")) waiting for the card" : "Card not connected" }
                 ?? "Card not connected"

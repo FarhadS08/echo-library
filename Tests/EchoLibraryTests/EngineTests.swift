@@ -90,6 +90,54 @@ import Testing
         #expect(names(root).count == 3)
     }
 
+    /// A star given while the card is connected is on the card at once. Everything else still waits for "Update card".
+    @Test func aStarGoesToAConnectedCardAtOnce() async throws {
+        fill()
+        let (engine, content) = try await open()
+        func id(_ title: String, in songs: [Song] = content.songs) -> String { songs.first { $0.title == title }!.id }
+        let list = card / "Playlists/Favorite Tracks.m3u"
+        func lines() -> [String] { String(decoding: read(list), as: UTF8.self).split(separator: "\n").map(String.init) }
+
+        // A card that was never updated has none of the songs, so there is nothing to give a star to.
+        #expect(try await engine.star([id("Two")], true).waiting == nil)
+        #expect(try await engine.star([id("Two")], false).stars.isEmpty && !FileSystem.exists(list))
+        _ = try await engine.updateCard(engine.planCard().plan, removeOthers: false)
+        #expect(!FileSystem.exists(list))
+
+        let first = try await engine.star([id("One")], true)
+        #expect(first.stars == [id("One")] && first.waiting == 0, "nothing waits for the card")
+        #expect(lines() == ["#EXTM3U", "../Rock/one.mp3"])
+        #expect(try await engine.star([id("Three")], true).waiting == 0)
+        #expect(try await engine.star([id("One")], false).waiting == 0)
+        #expect(lines() == ["#EXTM3U", "../three.flac"])
+        #expect(try await engine.planCard().plan.count == 0, "the card is complete")
+
+        // A song the card doesn't have yet: its star waits with it.
+        makeSong(root / "four.mp3", "Four", "C")
+        let four = id("Four", in: try await engine.refresh().songs)
+        #expect(try await engine.star([four], true).waiting == 1)
+        #expect(lines() == ["#EXTM3U", "../three.flac"])
+        _ = try await engine.updateCard(engine.planCard().plan, removeOthers: false)
+        #expect(lines() == ["#EXTM3U", "../three.flac", "../four.mp3"])
+
+        // The list can't be written: the star is kept and waits.
+        chmod(card / "Playlists", 0o555)
+        let kept = try await engine.star([id("Two")], true)
+        chmod(card / "Playlists", 0o755)
+        #expect(kept.stars.count == 3 && kept.waiting == 1 && lines().count == 3)
+
+        // The card is away: the same. Back again, the next star takes the waiting one along.
+        await engine.close()
+        let (away, _) = try await open(.only(echo))
+        #expect(try await away.star([id("One")], true).waiting == 2)
+        #expect(lines().count == 3)
+        await away.close()
+        let (back, _) = try await open()
+        #expect(try await back.star([id("One")], false).waiting == 0)
+        #expect(lines() == ["#EXTM3U", "../three.flac", "../four.mp3", "../Rock/two.mp3"])
+        #expect(try await back.compareCard().comparison.different.isEmpty)
+    }
+
     /// The change is done, only the card has a problem. That must not look like a failed change.
     @Test func aProblemWithTheCardDoesntHideAFinishedChange() async throws {
         fill()

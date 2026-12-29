@@ -129,6 +129,18 @@ public final class Engine: @unchecked Sendable {
         connected.waiting = notes.flatMap { $0.songs.isEmpty ? nil : $0.waiting(library, stars: connected.stars) }
     }
 
+    /// A card that is connected gets a new star at once, so that the Echo has it as soon as it is unplugged. Only the list of favorites
+    /// is written. If that doesn't work, the star waits for the next update like every other change, so nothing in here throws.
+    private func starOnCard() {
+        guard let card = Card.find(volumes, for: library), card.isWritable, var notes = CardNotes.load(library, card.id),
+            !notes.songs.isEmpty, notes.unfinished.isEmpty
+        else { return }
+        do {
+            try favorites.push(to: card, &notes, CardPlaces(library, notes))
+            try notes.save(library, card.id)
+        } catch { Log.write("favorites: \(error)", in: library.notes) }
+    }
+
     /// Where the app keeps its notes about this music folder.
     public var notesFolder: String { library.notes }
 
@@ -168,6 +180,7 @@ public final class Engine: @unchecked Sendable {
     public func star(_ ids: [String], _ isStarred: Bool) async throws -> Connections {
         try await run {
             try self.favorites.set(ids, isStarred)
+            self.starOnCard()
             self.count()
             return self.connected
         }

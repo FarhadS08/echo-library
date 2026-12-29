@@ -359,6 +359,7 @@ extension Store {
 
     func star(_ ids: [String]) {
         let isStarred = !ids.allSatisfy(starred.contains)
+        if let card = listeningCard { return star(ids, isStarred, on: card) }
         run {
             try await $0.star(ids, isStarred)
         } then: {

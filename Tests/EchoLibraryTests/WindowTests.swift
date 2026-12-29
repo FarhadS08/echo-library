@@ -489,7 +489,8 @@ import Testing
         #expect(try await !screen.isEmpty(screen.draw("listening")))
         let buttons = try screen.elements(.button).map(\.name)
         #expect(buttons.contains("Eject") && buttons.contains("Back to music folder"), "\(buttons)")
-        #expect(!buttons.contains { ["Delete", "Edit", "Move to…", "☆ Favorite", "Update card", ""].contains($0) }, "\(buttons)")
+        #expect(!buttons.contains { ["Delete", "Edit", "Move to…", "Update card", ""].contains($0) }, "\(buttons)")
+        #expect(buttons.contains("☆ Favorite"), "a star can be given on the card")
 
         try await screen.press("Back to music folder")
         try await wait("the page says that the folder is missing") { if case .closed = store.phase { true } else { false } }

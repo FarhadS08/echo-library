@@ -87,11 +87,11 @@ struct SongsPage: View {
             MenuChoice(title: "Go to album") { store.go(to: .album(song.albumID)) },
             MenuChoice(title: "Go to folder") { store.go(to: .folder(song.folder)) }, showInFinder(song.file),
         ]
-        if store.isOnCard { return [play, .line] + places }
+        let favorite = MenuChoice(title: store.title(of: .favorite), isEnabled: !store.isBusy) { store.star(store.chosen.map(\.id)) }
+        if store.isOnCard { return [play, favorite, .line] + places }
         let canChange = !store.changeable.isEmpty && !store.isBusy
         return [
-            play,
-            MenuChoice(title: store.title(of: .favorite)) { store.star(store.chosen.map(\.id)) }, .line,
+            play, favorite, .line,
             MenuChoice(title: "Edit" + several(store.editable.count), isEnabled: !store.editable.isEmpty) { store.isEditing = true },
             MenuChoice(title: "Move\(several(store.changeable.count)) to…", isEnabled: canChange) {
                 store.panel = .move(store.changeable, isPuttingBack: false)
@@ -109,8 +109,11 @@ struct ListFooter: View {
         HStack(spacing: 8) {
             Text(summary).font(.inter(12.5)).foregroundStyle(store.theme[.second]).lineLimit(1)
             Spacer()
-            if store.listKind == .songs, !store.isOnCard {
-                Group { if store.place == .removed { removedButtons } else { songButtons } }.fixedSize()
+            if store.listKind == .songs {
+                Group {
+                    if store.isOnCard { favoriteButton } else if store.place == .removed { removedButtons } else { songButtons }
+                }
+                .fixedSize()
             }
         }
         .buttonStyle(EchoButton(theme: store.theme))
@@ -126,12 +129,15 @@ struct ListFooter: View {
         Button("Put back") { store.putBack(ids) }.disabled(ids.isEmpty || store.isBusy)
     }
 
-    @ViewBuilder private var songButtons: some View {
+    private var favoriteButton: some View {
         let ids = store.chosen.map(\.id)
-        let isStarred = store.areChosenStarred
-        let canChange = !store.changeable.isEmpty && !store.isBusy
-        Button(isStarred ? "★ Favorite" : "☆ Favorite") { store.star(ids) }
+        return Button(store.areChosenStarred ? "★ Favorite" : "☆ Favorite") { store.star(ids) }
             .disabled(ids.isEmpty || store.isBusy)
+    }
+
+    @ViewBuilder private var songButtons: some View {
+        let canChange = !store.changeable.isEmpty && !store.isBusy
+        favoriteButton
         Button("Edit") { store.isEditing.toggle() }.disabled(store.editable.isEmpty)
         Button("Move to…") { store.panel = .move(store.changeable, isPuttingBack: false) }
             .disabled(!canChange)
@@ -188,12 +194,15 @@ struct EmptyPage: View {
         if !store.search.isEmpty { return ("Nothing found for “\(store.search)”", "Try fewer letters. Accents don't matter.") }
         if store.isOnCard {
             return store.place == .favorites
-                ? ("No favorites on the card", "Songs you add to Favorite Tracks on the Echo show up here.")
+                ? ("No favorites on the card", "Choose a song and press ☆ Favorite, or add it to Favorite Tracks on the Echo.")
                 : ("No songs here", store.songs.isEmpty ? "There is no music on this card yet." : "")
         }
         switch store.place {
         case .favorites:
-            return ("No favorites yet", "Choose a song and press ☆ Favorite. After the next card update it is under Playlists on the Echo.")
+            return (
+                "No favorites yet",
+                "Choose a song and press ☆ Favorite. A connected card gets it at once, otherwise with the next card update."
+            )
         case .removed: return ("Nothing removed", "Songs you delete wait here, and you can put them back.")
         default:
             return (

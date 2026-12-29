@@ -2,8 +2,8 @@ import Foundation
 
 /// The songs on the Echo's card, for looking at and listening to when no music folder is open.
 ///
-/// Nothing on the card is changed: this file opens the card's files only for reading. What it has read is remembered on the Mac, so that the
-/// next visit only opens the files that are new.
+/// Nothing on the card is changed but the list of favorites: this file opens the card's songs only for reading. What it has read is
+/// remembered on the Mac, so that the next visit only opens the files that are new.
 public enum CardMusic {
     /// Why a song on the card can't be changed.
     public static let lock = "This song is on the Echo's card. To change it, open your music folder and update the card from there."
@@ -74,6 +74,40 @@ public enum CardMusic {
             seen.insert($0).inserted
         }
     }
+
+    /// Gives songs on the card a star or takes it away, by writing the Echo's list of favorites. Nothing else on the card is changed.
+    /// - Parameters:
+    ///   - paths: The places of the songs on the card.
+    ///   - songs: All songs of the card, as `read` gave them.
+    /// - Returns: The favorites after that, in the order of the list.
+    public static func star(_ paths: [String], _ isStarred: Bool, on card: Card, songs: [Song], volumes: Volumes = .mac) throws -> [String]
+    {
+        guard volumes.isConnected(card.path) else { throw Refusal(starUnplugged) }
+        do {
+            let place = Favorites.place(on: card.path)
+            let list = CardList(place, on: card.path)
+            let old = (list?.lines ?? []).compactMap(CardList.entry)
+            func song(_ line: String) -> String? { list?.find(line)?.folded }
+            let lines: [String]
+            if isStarred {
+                let there = Set(old.compactMap(song))
+                let start = Favorites.start(of: old, in: place, on: card.path)
+                let known = Set(songs.map(\.path.folded))
+                var added: Set<String> = []
+                let new = paths.filter { known.contains($0.folded) && !there.contains($0.folded) && added.insert($0.folded).inserted }
+                lines = old + new.map { start + $0 }
+            } else {
+                let chosen = Set(paths.map(\.folded))
+                lines = old.filter { song($0).map(chosen.contains) != true }
+            }
+            if lines != old { try Favorites.write(lines, to: place) }
+            return stars(on: card.path, songs)
+        } catch {
+            throw volumes.isConnected(card.path) ? PlainError.make(error, folder: card.path) : Refusal(starUnplugged)
+        }
+    }
+
+    public static let starUnplugged = "The card is not connected any more, so the favorite was not changed. Connect the Echo again."
 
     /// Ejects the card and the Echo's own drive, so that the cable can be unplugged. Nothing may be playing from the card any more.
     /// - Returns: The names of the drives that were ejected, and whether no other drive is left that could belong to the Echo.

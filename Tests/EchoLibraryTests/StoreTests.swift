@@ -635,7 +635,6 @@ import Testing
         // Whatever a key or a menu can still reach, nothing happens.
         store.picked = [one]
         #expect(store.changeable.isEmpty && store.editable.isEmpty)
-        store.star([one])
         store.remove([one])
         store.edit([one], Edit(title: "x"))
         store.move([one], to: "Pop")
@@ -644,6 +643,17 @@ import Testing
         try await settled(store)
         #expect(store.panel == nil && store.starred.count == 1 && store.songs.count == 2)
         #expect(content(of: card, hiddenToo: true) == before, "not one byte on the card changes")
+
+        // The one thing that can be changed is a star, and it changes the Echo's list of favorites and nothing else.
+        let list = "Playlists/Favorite Tracks.m3u"
+        store.star([one])
+        try await settled(store)
+        #expect(store.starred == [one, try id(store, "Two")] && store.areChosenStarred)
+        #expect(String(decoding: read(card / list), as: UTF8.self).hasSuffix("\n../Rock/one.mp3\n"))
+        #expect(content(of: card, hiddenToo: true).filter { $0.key != list } == before.filter { $0.key != list })
+        store.star([one])
+        try await settled(store)
+        #expect(store.starred == [try id(store, "Two")] && !String(decoding: read(card / list), as: UTF8.self).contains("one.mp3"))
         #expect(store.settings.string(forKey: Store.Setting.library) == nil, "the card never becomes the music folder")
 
         store.leaveCard()
