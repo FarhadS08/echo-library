@@ -208,6 +208,24 @@ import Testing
         #expect(!FileSystem.exists(root / ".echo-library/video.m4a"))
     }
 
+    /// A MOV file can say that its sound is in another file. Somebody else's video must not fetch private files into the music.
+    @Test func aVideoCantTakeTheSoundOfOtherFiles() async throws {
+        let other = folder.path / "private.mp4"
+        write(Fixture.bytes("film.mp4"), to: other)
+        let source = AVMovie(url: URL(fileURLWithPath: other))
+        let movie = try AVMutableMovie(settingsFrom: source, options: nil)
+        try movie.insertTimeRange(
+            CMTimeRange(start: .zero, duration: try await source.load(.duration)), of: source, at: .zero, copySampleData: false)
+        try FileSystem.makeFolder(root)
+        try movie.writeHeader(to: URL(fileURLWithPath: root / "trap.mov"), fileType: .mov, options: [])
+        let (engine, content) = try await open()
+        #expect(content.videos.map(\.path) == ["trap.mov"])
+        let text = await message { _ = try await engine.makeSongs(from: ["trap.mov"]) }
+        #expect(text?.hasPrefix("trap.mov: The sound of this video is in another file.") == true, "\(text ?? "it made a song")")
+        #expect(names(root) == ["trap.mov"])
+        #expect(VideoSound.picture(of: root / "trap.mov") == nil)
+    }
+
     /// One bad video doesn't undo the good ones before it.
     @Test func theFirstSongsStay() async throws {
         add("film.mp4", "a.mp4")

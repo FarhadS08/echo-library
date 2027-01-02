@@ -16,11 +16,22 @@ enum VideoSound {
     static let cutOff = Refusal(
         "The video is not complete, or it is damaged. If it is still being downloaded, wait until that is finished.")
 
+    /// A video can name other files, or addresses on the internet, as the place of its sound and pictures. Those are never opened: a video
+    /// from somebody else must not fetch private files into the music.
+    private static func open(_ video: String) -> AVURLAsset {
+        AVURLAsset(
+            url: URL(fileURLWithPath: video),
+            options: [
+                AVURLAssetPreferPreciseDurationAndTimingKey: true,
+                AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue,
+            ])
+    }
+
     /// Writes the sound into a new M4A file without any details. Sound that the Echo can play already is copied as it is, and everything
     /// else is turned into AAC.
     /// - Parameter report: Gets the part that is done, from 0 to 1.
     static func write(from video: String, to file: String, report: (Double) -> Void) throws {
-        let asset = AVURLAsset(url: URL(fileURLWithPath: video), options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let asset = open(video)
         let source: Source
         do { source = try wait { try await Source(asset) } } catch let error as Refusal { throw error } catch {
             throw Refusal("The Mac can't open this video. It may be damaged or not completely downloaded.")
@@ -76,7 +87,7 @@ enum VideoSound {
 
     /// A picture from near the beginning as a square JPEG that the Echo can show. What is missing above and below is black.
     static func picture(of video: String) -> [UInt8]? {
-        let asset = AVURLAsset(url: URL(fileURLWithPath: video))
+        let asset = open(video)
         let side = 500
         let found = try? wait {
             guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { return CGImage?.none }
@@ -125,6 +136,10 @@ enum VideoSound {
             if try await asset.load(.hasProtectedContent) { throw Refusal("This video is protected against copying.") }
             let tracks = try await asset.loadTracks(withMediaType: .audio)
             guard let track = tracks.first else { throw Refusal("This video has no sound.") }
+            // `AVAssetReader` reads other files in spite of the restriction in `open`.
+            guard try await track.load(.isSelfContained) else {
+                throw Refusal("The sound of this video is in another file. Only videos that contain their own sound can be used.")
+            }
             let (formats, range, length) = try await track.load(.formatDescriptions, .timeRange, .totalSampleDataLength)
             guard let format = formats.first, let sound = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee else {
                 throw Refusal("The Mac can't read the sound of this video.")
