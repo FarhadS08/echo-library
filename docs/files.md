@@ -11,6 +11,15 @@
 - If the app or the Mac stops in the middle of a change, the next start finishes it.
 - Files that can't be read are listed and never copied.
 
+## Videos
+
+- MP4, M4V and MOV videos in the music folder are listed under **Videos** and never copied to the card. Other kinds are listed under **Can't be read**, because the Mac can't open them.
+- **Make song** writes the sound of a video into a new M4A file next to it. The video stays as it is, and no other file is replaced.
+- AAC sound in mono or stereo, which most videos have, is copied as it is, without losing quality. Everything else is turned into AAC.
+- The title comes from the video or its file name. Artist, album, year, genre and number continue what the songs in the same folder have in common, and the cover is a picture from the video.
+- The song gets its place only when it is complete. A video that is still being downloaded is refused.
+- A video disappears from the list when its song is in the library, also when that song was renamed, moved or deleted. A song with the same name in the same folder counts as well.
+
 ## On the card
 
 - A card is only recognized when Podium has used it before: it then has a hidden folder `.echo`. Podium's own folder is never touched.

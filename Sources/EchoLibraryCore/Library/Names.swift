@@ -28,6 +28,16 @@ package enum Names {
         return clean
     }
 
+    /// A text that nobody typed, for example the name of a video. What doesn't fit is left out instead of refused.
+    static func shortened(_ text: String) -> String {
+        var rest = Substring(text)
+        while !rest.isEmpty {
+            if let clean = try? self.text(String(rest), for: "title") { return clean }
+            rest = rest.dropLast()
+        }
+        return ""
+    }
+
     static func year(_ text: String) throws -> String {
         let year = text.trimmingCharacters(in: .whitespaces)
         guard year.isEmpty || year.wholeMatch(of: #/(1[5-9]|20)\d\d(-\d\d(-\d\d)?)?/#) != nil else {

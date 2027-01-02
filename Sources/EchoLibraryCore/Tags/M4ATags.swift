@@ -152,12 +152,26 @@ struct M4ATags: SongTags {
 
     // MARK: changing
 
+    private static func entry(_ key: String, _ type: Int, _ value: [UInt8]) -> [UInt8] {
+        box(key, box("data", [UInt8](big: type) + [UInt8](big: 0) + value))
+    }
+
+    /// All entries for a file that has none yet.
+    static func entries(for details: Details, cover: [UInt8]?) -> TagChange {
+        let texts = [
+            Key.title: details.title, Key.artist: details.artist, Key.albumArtist: details.albumArtist, Key.album: details.album,
+            Key.year: details.year, Key.genre: details.genre,
+        ]
+        var new = texts.filter { !$0.value.isEmpty }.reduce(into: TagChange()) { $0[$1.key] = [entry($1.key, 1, Array($1.value.utf8))] }
+        if details.track > 0 { new[Key.track] = [entry(Key.track, 0, [UInt8](big: details.track) + [0, 0, 0, 0])] }
+        if details.disc > 0 { new[Key.disc] = [entry(Key.disc, 0, [UInt8](big: details.disc) + [0, 0])] }
+        if let cover { new[Key.cover] = [entry(Key.cover, 13, cover)] }
+        return new
+    }
+
     func change(for edit: Edit) throws -> TagChange {
         var change = TagChange()
-        func entry(_ key: String, _ type: Int, _ value: [UInt8]) -> [UInt8] {
-            Self.box(key, Self.box("data", [UInt8](big: type) + [UInt8](big: 0) + value))
-        }
-        func set(_ key: String, _ text: String) { change[key] = text.isEmpty ? [] : [entry(key, 1, Array(text.utf8))] }
+        func set(_ key: String, _ text: String) { change[key] = text.isEmpty ? [] : [Self.entry(key, 1, Array(text.utf8))] }
         if let title = edit.title {
             set(Key.title, title)
             change["sonm"] = []

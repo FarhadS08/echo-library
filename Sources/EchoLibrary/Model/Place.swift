@@ -3,14 +3,14 @@ import Foundation
 
 /// What the window can show.
 enum Place: Hashable {
-    case coverFlow, favorites, artists, albums, songs, removed, unreadable, echo
+    case coverFlow, favorites, artists, albums, songs, removed, videos, unreadable, echo
     case folder(String)
     case artist(String)
     case album(String)
 
     private static let fixed: [String: Place] = [
         "coverFlow": .coverFlow, "favorites": .favorites, "artists": .artists, "albums": .albums, "songs": .songs, "removed": .removed,
-        "unreadable": .unreadable, "echo": .echo,
+        "videos": .videos, "unreadable": .unreadable, "echo": .echo,
     ]
     private static let folderMark = "folder:"
 

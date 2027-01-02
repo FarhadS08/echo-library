@@ -51,6 +51,35 @@ import Testing
         store.search = ""
     }
 
+    /// Two videos were put into the folder: the window shows them, and the button makes songs from them.
+    @Test func videosBecomeSongs() async throws {
+        let music = folder.path / "Music"
+        #expect(!store.sidebar.contains { $0.id == Place.videos.id }, "no page without videos")
+        for name in ["First", "Second"] { write(Fixture.bytes("film.mp4"), to: music / "Talks/\(name).mp4") }
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        try await wait("the page appears") { store.sidebar.contains { $0.cells == ["Videos", "2"] } }
+
+        try await screen.click("Videos", in: "Library")
+        #expect(try await screen.rows(of: "Videos") == ["Talks/First.mp4", "Talks/Second.mp4"])
+        try await screen.sees("2 videos. The Echo plays only sound. Make a song from it, and the video stays as it is.")
+        #expect(try await !screen.isEmpty(screen.draw("videos")))
+        #expect(try screen.canPress("Make 2 songs"))
+        #expect(
+            try await screen.contextMenu(of: "Talks/Second.mp4", in: "Videos").items.filter { !$0.isSeparatorItem }.map(\.title)
+                == ["Make song", "Show in Finder"])
+        try await screen.click("Talks/Second.mp4", in: "Videos")
+        try await screen.press("Make song")
+        try await wait("the song is there") { store.songs.contains { $0.title == "Second" } && !store.isBusy }
+        #expect(store.notice?.text == "Made the song Second")
+        #expect(store.place == .videos && store.rows.map(\.id) == ["Talks/First.mp4"], "one is left")
+
+        try await screen.press("Make song")
+        try await wait("the page closes") { store.place == .folder("Talks") && !store.isBusy }
+        #expect(store.chosen.map(\.title) == ["First"] && store.shown.count == 2)
+        #expect(!store.sidebar.contains { $0.id == Place.videos.id })
+        #expect(names(music).filter { $0.hasPrefix("Talks/") }.count == 4, "the videos stay")
+    }
+
     @Test func everyPanelIsDrawn() async throws {
         store.jump(to: .songs)
         let ids = store.shown.map(\.id)

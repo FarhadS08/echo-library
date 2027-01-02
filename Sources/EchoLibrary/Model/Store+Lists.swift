@@ -3,7 +3,7 @@ import Foundation
 
 /// Building the lists of the window from the library.
 extension Store {
-    enum ListKind { case artists, albums, songs, files }
+    enum ListKind { case artists, albums, songs, files, videos }
 
     var listKind: ListKind {
         if !search.isEmpty { return .songs }
@@ -11,6 +11,7 @@ extension Store {
         case .artists: return .artists
         case .albums: return showsFlow ? .songs : .albums
         case .unreadable: return .files
+        case .videos: return .videos
         default: return .songs
         }
     }
@@ -19,7 +20,7 @@ extension Store {
     var canShowFlow: Bool {
         if !search.isEmpty { return true }
         switch place {
-        case .artists, .removed, .unreadable, .echo, .album: return false
+        case .artists, .removed, .videos, .unreadable, .echo, .album: return false
         default: return true
         }
     }
@@ -34,6 +35,7 @@ extension Store {
         case .albums: return "Albums"
         case .songs: return "Songs"
         case .removed: return "Removed"
+        case .videos: return "Videos"
         case .unreadable: return "Can't be read"
         case .echo: return "Echo"
         case .folder(let path): return readable(folder: path)
@@ -82,6 +84,7 @@ extension Store {
     private func leaveEmptyFolder() {
         // The same goes for the page of the files that can't be read, when the last one was repaired or taken away.
         if place == .unreadable, content.skipped.isEmpty, search.isEmpty { return jump(to: .coverFlow) }
+        if place == .videos, content.videos.isEmpty, search.isEmpty { return jump(to: .coverFlow) }
         guard case .folder(let path) = place, placeSongs.isEmpty, search.isEmpty else { return }
         go(
             to: path.isEmpty || songs.isEmpty ? .coverFlow : path.contains("/") ? .folder(path.parentFolder) : .coverFlow,
@@ -161,6 +164,7 @@ extension Store {
         ]
         // A card has nothing that was removed, and it is the Echo already.
         if !isOnCard { new.append(row(.removed, "Removed", removed.count)) }
+        if !content.videos.isEmpty { new.append(row(.videos, "Videos", content.videos.count)) }
         if !content.skipped.isEmpty { new.append(row(.unreadable, "Can't be read", content.skipped.count)) }
         if !isOnCard { new.append(ListRow(id: Place.echo.id, cells: ["Echo", echo != nil || card != nil ? "●" : ""])) }
         let fixedRows = new.count
@@ -205,7 +209,7 @@ extension Store {
             case .coverFlow, .songs, .albums, .artists: placeSongs = songs
             case .favorites: placeSongs = content.connections.stars.compactMap { songsByID[$0] }
             case .removed: placeSongs = removed
-            case .echo, .unreadable: placeSongs = []
+            case .echo, .videos, .unreadable: placeSongs = []
             case .folder(""): placeSongs = songsByPath.filter { $0.folder.isEmpty }
             case .folder(let path): placeSongs = songsByPath.filter { $0.folder == path || $0.folder.hasPrefix(path + "/") }
             case .artist(let name): placeSongs = songs.filter { $0.artist == name }
@@ -252,6 +256,14 @@ extension Store {
             var files = content.skipped  // in the order of their paths
             if sorting?.column == "reason" { files = files.stableSorted { isBefore($0.reason, $1.reason) ?? false } }
             rows = turned(files).map { ListRow(id: $0.path, cells: [$0.path, $0.reason.prefix(1).uppercased() + $0.reason.dropFirst()]) }
+        case .videos:
+            columns = [
+                ListColumn(id: "file", title: "File", weight: 1),
+                ListColumn(id: "size", title: "Size", width: 110, isRight: true, role: .second),
+            ]
+            var videos = content.videos  // in the order of their paths
+            if sorting?.column == "size" { videos = videos.stableSorted { $0.size < $1.size } }
+            rows = turned(videos).map { ListRow(id: $0.path, cells: [$0.path, fileSize($0.size)]) }
         }
         let there = Set(rows.map(\.id))
         if !picked.isSubset(of: there) { picked.formIntersection(there) }

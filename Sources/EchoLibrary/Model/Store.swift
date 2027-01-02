@@ -250,7 +250,7 @@ final class Store {
         case .artists: go(to: .artist(id))
         case .albums: go(to: .album(id))
         case .songs: if let song = songsByID[id] ?? removed.first(where: { $0.id == id }) { player.play(song, in: shown) }
-        case .files: break
+        case .files, .videos: break
         }
     }
 

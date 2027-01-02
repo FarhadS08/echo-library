@@ -10,6 +10,8 @@ public final class Library {
     public private(set) var songs: [String: Song] = [:]
     public private(set) var removed: [String: Song] = [:]
     public private(set) var skipped: [SkippedFile] = []
+    /// Videos whose sound is not in the library yet.
+    public internal(set) var videos: [Video] = []
     public let rules: LibraryRules
 
     let notes: String
@@ -58,17 +60,25 @@ public final class Library {
     /// Reads the folder. Songs that didn't change since the last time are not opened again.
     public func scan(_ report: ProgressReport = { _ in }) throws {
         try checkFolder()
+        removeUnfinishedSong()
         if !runner.isInterrupted || (try? rules.begin()) != nil {
             try runner.finish(isLastChance: false) { _ = try rules.record($0, in: self) }
         }
         let known = Dictionary(songs.values.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
         var skipped: [SkippedFile] = []
         var paths: [String] = []
-        let isSound = { (name: String) in Tags.isSong(name) || Tags.isOtherSound(name) }
-        let files = try FileSystem.files(below: root, where: isSound) { skipped.append(SkippedFile($0, $1)) }
+        var videos: [String] = []
+        let isWanted = { (name: String) in
+            Tags.isSong(name) || Tags.isOtherSound(name) || VideoSound.isVideo(name) || VideoSound.isOtherVideo(name)
+        }
+        let files = try FileSystem.files(below: root, where: isWanted) { skipped.append(SkippedFile($0, $1)) }
         for file in files.sorted(by: { $0.folded < $1.folded }) {
             if Tags.isSong(file) {
                 paths.append(file)
+            } else if VideoSound.isVideo(file) {
+                videos.append(file)
+            } else if VideoSound.isOtherVideo(file) {
+                skipped.append(SkippedFile(path: file, reason: "the Mac can't open this kind of video"))
             } else {
                 skipped.append(SkippedFile(path: file, reason: "the Echo doesn't play this kind of file"))
             }
@@ -90,6 +100,7 @@ public final class Library {
         name(found)
         self.skipped = skipped.sorted { $0.path.folded < $1.path.folded }
         findRemoved()
+        self.videos = withoutSong(videos)
     }
 
     func checkFolder() throws {

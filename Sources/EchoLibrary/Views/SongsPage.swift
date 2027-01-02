@@ -25,7 +25,7 @@ struct SongsPage: View {
         let listID = [store.place.id, store.showsFlow ? "\(store.flowPosition)" : "", store.search].joined(separator: "\u{2}")
         return ListView(
             id: listID, name: store.title, rows: store.rows, columns: store.columns, theme: store.theme, picked: $store.picked,
-            allowsSeveral: store.listKind == .songs, showsTitles: true,
+            allowsSeveral: store.listKind == .songs || store.listKind == .videos, showsTitles: true,
             isDraggable: store.listKind == .songs && store.place != .removed && !store.isOnCard,
             rowHeight: store.rows.first?.showsCover == true ? 88 : 28, sorting: store.sorting,
             actions: ListActions(
@@ -54,6 +54,12 @@ struct SongsPage: View {
         switch store.listKind {
         case .artists, .albums: return [MenuChoice(title: "Open") { store.enter(id) }]
         case .files: return [showInFinder(store.content.root + "/" + id)]
+        case .videos:
+            return [
+                MenuChoice(title: "Make" + (store.picked.count > 1 ? several : " song"), isEnabled: !store.isBusy) {
+                    store.makeSongs(from: store.chosenVideos)
+                }, .line, showInFinder(store.content.root + "/" + id),
+            ]
         case .songs: return store.place == .removed ? removedMenu(id) : store.songsByID[id].map(songMenu) ?? []
         }
     }
@@ -115,6 +121,12 @@ struct ListFooter: View {
                 }
                 .fixedSize()
             }
+            if store.listKind == .videos {
+                let videos = store.chosenVideos
+                Button(videos.count == 1 ? "Make song" : "Make \(counted(videos.count, "song"))") { store.makeSongs(from: videos) }
+                    .disabled(videos.isEmpty || store.isBusy)
+                    .fixedSize()
+            }
         }
         .buttonStyle(EchoButton(theme: store.theme))
         .padding(.horizontal, 12)
@@ -152,6 +164,11 @@ struct ListFooter: View {
         case .files:
             return counted(store.rows.count, "file")
                 + (store.isOnCard ? "" : ". Echo Library leaves them where they are and doesn't copy them to the card.")
+        case .videos:
+            if store.isBusy, let progress = store.progress {
+                return progress.text + (progress.part.map { ", \(Int($0 * 100))%" } ?? "")
+            }
+            return counted(store.rows.count, "video") + ". The Echo plays only sound. Make a song from it, and the video stays as it is."
         case .songs: break
         }
         let chosen = store.chosen

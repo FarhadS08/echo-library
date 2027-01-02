@@ -25,6 +25,7 @@
 | **Look around** | Browse by folder, artist, album or song, flip through covers, search, and play. |
 | **Fix the details** | Change title, artist, album, year and cover, for one song or for many at once. |
 | **Tidy up** | Move songs to other folders, delete them, put them back, undo. |
+| **Turn videos into songs** | The Echo plays only sound. Put a video into your music folder, press **Make song**, and its sound becomes the next part of the album next to it. |
 | **Update the card** | See what will change first. Only the differences are copied, and every copy is checked. |
 | **Listen from the card** | Plug in the Echo and play what is on its card, also when your music folder isn't connected. |
 | **Set up the Echo** | Add or remove themes, start-up screens, equalizer curves and menus. |
@@ -86,6 +87,8 @@ The full rules, including the limits, are in [How it treats your files](docs/fil
 | MP3, FLAC, M4A, M4B | yes | yes |
 | WAV, OGG, Opus, WMA, APE, DSF, DFF | yes | no |
 
+MP4, M4V and MOV videos are listed under **Videos**, where you can make songs from them.
+
 ## Questions
 
 **The Echo doesn't show my new songs.** Open **Settings > Rescan Library** on the Echo. If that doesn't help, restart it with the card in.
@@ -98,7 +101,7 @@ The full rules, including the limits, are in [How it treats your files](docs/fil
 
 ## For developers
 
-Written in Swift and SwiftUI, with no dependencies. `./build.sh` builds the app, `swift test` runs about 350 tests, including power cuts and full disks at every step of a change. See [Development](docs/development.md).
+Written in Swift and SwiftUI, with no dependencies. `./build.sh` builds the app, `swift test` runs about 400 tests, including power cuts and full disks at every step of a change. See [Development](docs/development.md).
 
 ## Credits and license
 

@@ -171,6 +171,11 @@ enum Tags {
         return try write(path, format, writer, keep) { try $0.change(for: edit) }
     }
 
+    /// Gives a new M4A file its first details.
+    static func describe(_ path: String, as details: Details, cover: [UInt8]?, with writer: SongWriter) throws {
+        _ = try write(path, M4ATags.self, writer, { _ in }, { _ in M4ATags.entries(for: details, cover: cover) })
+    }
+
     static func undo(_ path: String, _ change: TagChange, with writer: SongWriter) throws {
         guard !change.isEmpty, let format = AudioFormat(path: path)?.tags else { return }
         let nothing = { (_: TagChange) in }

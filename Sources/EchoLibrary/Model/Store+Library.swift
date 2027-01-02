@@ -283,6 +283,27 @@ extension Store {
         }
     }
 
+    /// The chosen videos, or all of them when none is chosen.
+    var chosenVideos: [String] { content.videos.map(\.path).filter { picked.isEmpty || picked.contains($0) } }
+
+    /// Makes songs from videos, and then shows the new songs.
+    func makeSongs(from videos: [String]) {
+        guard !videos.isEmpty, !isBusy else { return }
+        let old = Set(songsByID.keys)
+        let isOnPage = place == .videos && search.isEmpty
+        change {
+            try await $0.makeSongs(from: videos)
+        } then: { count in
+            let new = self.songsByPath.filter { !old.contains($0.id) }
+            // Showing the new content has left the page already when no video is left.
+            if isOnPage, self.content.videos.isEmpty, self.place == .coverFlow, let first = new.first {
+                self.jump(to: .folder(first.folder))
+                self.picked = Set(new.filter { $0.folder == first.folder }.map(\.id))
+            }
+            self.say(count == 1 && new.count == 1 ? "Made the song \(new[0].title)" : "Made \(counted(count, "song"))")
+        }
+    }
+
     /// Asks first when it is about many songs.
     func remove(_ ids: [String], isConfirmed: Bool = false) {
         guard !ids.isEmpty else { return }

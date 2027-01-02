@@ -20,6 +20,8 @@ public final class Engine: @unchecked Sendable {
         public var songs: [Song] = []
         public var removed: [Song] = []
         public var skipped: [SkippedFile] = []
+        /// Videos whose sound is not in the library yet.
+        public var videos: [Video] = []
         public var canUndo = false
         public var connections = Connections()
         public init() {}
@@ -99,6 +101,7 @@ public final class Engine: @unchecked Sendable {
         content.songs = Array(library.songs.values)
         content.removed = Array(library.removed.values)
         content.skipped = library.skipped
+        content.videos = library.videos
         content.canUndo = library.canUndo
         count()
         content.connections = connected
@@ -175,6 +178,10 @@ public final class Engine: @unchecked Sendable {
         try await change { try $0.restore(ids, to: folder) }
     }
     public func throwAway(_ ids: [String]) async throws -> (count: Int, content: Snapshot) { try await change { try $0.throwAway(ids) } }
+    /// Makes songs from videos. The videos stay where they are.
+    public func makeSongs(from videos: [String]) async throws -> (count: Int, content: Snapshot) {
+        try await change { try $0.makeSongs(from: videos, self.report) }
+    }
     public func undo() async throws -> (count: Int, content: Snapshot) { try await change { try $0.undo().steps.count } }
 
     public func star(_ ids: [String], _ isStarred: Bool) async throws -> Connections {
